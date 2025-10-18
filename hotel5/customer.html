@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer - Hotel Management</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Poppins,sans-serif}
+body{background:linear-gradient(135deg,#dbeafe,#f3f4f6);padding:20px;}
+.container{max-width:1200px;margin:auto;background:#fff;border-radius:15px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.1);}
+h1{text-align:center;color:#0078d7;margin-bottom:10px;}
+#dateContainer{display:flex;justify-content:center;align-items:center;margin-bottom:15px;gap:10px;font-size:1rem;}
+#recordDate{padding:6px 10px;border:1px solid #ccc;border-radius:6px;}
+.btn{background:#0078d7;color:#fff;padding:8px 15px;border:none;border-radius:8px;cursor:pointer;transition:.3s;margin:5px;}
+.btn:hover{background:#005ea6;}
+nav{display:flex;justify-content:center;flex-wrap:wrap;margin-bottom:20px;}
+input,select,textarea{padding:8px;border:1px solid #ccc;border-radius:6px;width:100%;margin:5px 0;}
+table{width:100%;border-collapse:collapse;margin-top:15px;}
+th,td{text-align:left;padding:10px;border-bottom:1px solid #ddd;vertical-align:middle;}
+th{background:#0078d7;color:#fff;}
+tr:hover{background:#f1f5f9;}
+.form-container{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px;}
+img.preview{width:80px;height:80px;object-fit:cover;border-radius:8px;border:1px solid #ccc;cursor:pointer;transition:transform .2s;}
+img.preview:hover{transform:scale(1.05);}
+#imageModal{display:none;position:fixed;z-index:999;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,0.8);justify-content:center;align-items:center;}
+#imageModal img{max-width:90%;max-height:90%;border-radius:10px;}
+#imageModal span{position:absolute;top:20px;right:30px;color:white;font-size:30px;cursor:pointer;}
+#roomLayoutModal{display:none;position:fixed;z-index:1000;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);justify-content:center;align-items:center;overflow:auto;}
+#roomLayout{background:#fff;padding:20px;border-radius:15px;max-width:800px;width:95%;text-align:center;}
+.floor-title{font-weight:600;font-size:1.2rem;margin:15px 0;color:#0078d7;}
+.room-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:10px;margin-bottom:20px;}
+.room-box{padding:20px;border-radius:10px;border:2px solid #ccc;cursor:pointer;font-weight:600;}
+.room-box.booked{background:#ef4444;color:white;border-color:#ef4444;}
+.room-box.available{background:white;color:#333;}
+.closeRoomModal{position:absolute;top:20px;right:30px;color:white;font-size:30px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>👤 Customer Management</h1>
+  <div id="dateContainer">
+    <label for="recordDate">📅 Record Date:</label>
+    <input type="date" id="recordDate">
+  </div>
+
+  <nav>
+    <button class="btn" onclick="goTo('dashboard.html')">Dashboard</button>
+    <button class="btn" onclick="openRoomLayout()">View Booking</button>
+   <button class="btn" onclick="goTo('verify-settings.html')">Settings</button>
+    <button class="btn" onclick="logout()">Logout</button>
+  </nav>
+
+  <div class="form-container">
+    <input type="text" id="roomId" placeholder="Room ID (e.g. 101)">
+    <input type="text" id="customerName" placeholder="Customer Name">
+    <textarea id="customerAddress" placeholder="Address"></textarea>
+    <input type="tel" id="customerPhone" placeholder="Phone Number">
+    <input type="time" id="checkInTime">
+    <select id="idType">
+      <option value="">Select ID Type</option>
+      <option>Aadhar Card</option>
+      <option>Passport</option>
+      <option>Driving License</option>
+      <option>Voter ID</option>
+    </select>
+    <input type="text" id="idNumber" placeholder="ID Number">
+    <div>
+      <label>📷 ID Proof:</label>
+      <input type="file" id="idProof" accept="image/*" capture="environment" onchange="previewImage(event)">
+    </div>
+    <img id="idPreview" class="preview" alt="ID Proof Preview">
+    <button class="btn" onclick="addCustomer()">Add / Update Customer</button>
+  </div>
+
+  <input type="text" id="searchCustomer" placeholder="Search customer..." oninput="renderCustomers()">
+
+  <table id="customerTable">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Room ID</th>
+        <th>Name</th>
+        <th>Address</th>
+        <th>Phone</th>
+        <th>Check-in</th>
+        <th>ID Number</th>
+        <th>ID Proof</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<!-- Image Modal -->
+<div id="imageModal">
+  <span onclick="closeModal()">&times;</span>
+  <img id="modalImage" src="">
+</div>
+
+<!-- Room Layout Modal -->
+<div id="roomLayoutModal">
+  <span class="closeRoomModal" onclick="closeRoomLayout()">&times;</span>
+  <div id="roomLayout"></div>
+</div>
+
+<script>
+if(!sessionStorage.getItem("loggedIn"))window.location.href="index.html";
+function logout(){sessionStorage.removeItem("loggedIn");window.location.href="index.html";}
+function goTo(page){window.location.href=page;}
+
+const dateInput=document.getElementById("recordDate");
+dateInput.valueAsDate=new Date();
+
+let customers=JSON.parse(localStorage.getItem("customers"))||[];
+
+function addCustomer(){
+  const recordDate=document.getElementById("recordDate").value;
+  const roomId=document.getElementById("roomId").value.trim();
+  const name=document.getElementById("customerName").value.trim();
+  const address=document.getElementById("customerAddress").value.trim();
+  const phone=document.getElementById("customerPhone").value.trim();
+  const checkIn=document.getElementById("checkInTime").value;
+  const idType=document.getElementById("idType").value;
+  const idNumber=document.getElementById("idNumber").value.trim();
+  const idProof=document.getElementById("idPreview").src;
+  if(!recordDate||!roomId||!name||!phone||!checkIn){alert("Please fill all required fields.");return;}
+
+  const existingIndex=customers.findIndex(c=>c.roomId===roomId && c.recordDate===recordDate);
+  const newEntry={recordDate,roomId,name,address,phone,checkIn,idType,idNumber,idProof};
+
+  if(existingIndex>=0){customers[existingIndex]=newEntry;}
+  else{customers.push(newEntry);}
+  localStorage.setItem("customers",JSON.stringify(customers));
+  clearForm();
+  renderCustomers();
+}
+
+function deleteCustomer(roomId,date){
+  if(confirm("Delete this record?")){
+    customers=customers.filter(c=>!(c.roomId===roomId && c.recordDate===date));
+    localStorage.setItem("customers",JSON.stringify(customers));
+    renderCustomers();
+  }
+}
+
+function editCustomer(roomId,date){
+  const c=customers.find(x=>x.roomId===roomId && x.recordDate===date);
+  if(!c)return;
+  document.getElementById("roomId").value=c.roomId;
+  document.getElementById("customerName").value=c.name;
+  document.getElementById("customerAddress").value=c.address;
+  document.getElementById("customerPhone").value=c.phone;
+  document.getElementById("checkInTime").value=c.checkIn;
+  document.getElementById("idType").value=c.idType;
+  document.getElementById("idNumber").value=c.idNumber;
+  document.getElementById("idPreview").src=c.idProof||"";
+}
+
+function renderCustomers(){
+  const date=document.getElementById("recordDate").value;
+  const search=document.getElementById("searchCustomer").value.toLowerCase();
+  const tbody=document.querySelector("#customerTable tbody");
+  tbody.innerHTML="";
+  customers
+    .filter(c=>c.recordDate===date && 
+      (c.name.toLowerCase().includes(search) || 
+       c.roomId.toLowerCase().includes(search) || 
+       c.phone.toLowerCase().includes(search)))
+    .forEach(c=>{
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td>${c.recordDate}</td>
+        <td>${c.roomId}</td>
+        <td>${c.name}</td>
+        <td>${c.address||"—"}</td>
+        <td>${c.phone}</td>
+        <td>${c.checkIn}</td>
+        <td>${c.idNumber||"—"}</td>
+        <td>${c.idProof?`<img src="${c.idProof}" class="preview" onclick="openModal('${c.idProof}')">`:"—"}</td>
+        <td>
+          <button class="btn" onclick="editCustomer('${c.roomId}','${c.recordDate}')">Edit</button>
+          <button class="btn" style="background:#e11d48" onclick="deleteCustomer('${c.roomId}','${c.recordDate}')">Delete</button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+}
+
+function clearForm(){
+  document.querySelectorAll("input,textarea,select").forEach(i=>{if(i.id!=='recordDate')i.value="";});
+  document.getElementById("idPreview").src="";
+}
+
+function previewImage(e){
+  const f=e.target.files[0];
+  if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>document.getElementById("idPreview").src=r.result;
+  r.readAsDataURL(f);
+}
+
+function openModal(src){
+  const m=document.getElementById("imageModal");
+  document.getElementById("modalImage").src=src;
+  m.style.display="flex";
+}
+function closeModal(){document.getElementById("imageModal").style.display="none";}
+
+function openRoomLayout(){
+  const selectedDate=document.getElementById("recordDate").value;
+  const booked=customers.filter(c=>c.recordDate===selectedDate).map(c=>c.roomId);
+  const modal=document.getElementById("roomLayoutModal");
+  const layout=document.getElementById("roomLayout");
+  layout.innerHTML=`<h2>🏨 Room Booking Status for ${selectedDate}</h2>`;
+  for(let floor=1;floor<=4;floor++){
+    const start=floor*100+1,end=floor*100+9;
+    const div=document.createElement("div");
+    div.innerHTML=`<div class="floor-title">Floor ${floor}</div>`;
+    const grid=document.createElement("div");grid.className="room-grid";
+    for(let r=start;r<=end;r++){
+      const room=r.toString();
+      const bookedRoom=booked.includes(room);
+      const box=document.createElement("div");
+      box.className=`room-box ${bookedRoom?'booked':'available'}`;
+      box.textContent=room;
+      grid.appendChild(box);
+    }
+    div.appendChild(grid);layout.appendChild(div);
+  }
+  modal.style.display="flex";
+}
+function closeRoomLayout(){document.getElementById("roomLayoutModal").style.display="none";}
+
+dateInput.addEventListener("change",renderCustomers);
+renderCustomers();
+</script>
+</body>
+</html>

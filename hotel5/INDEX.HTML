@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - Hotel Management</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Poppins,sans-serif;}
+body{display:flex;justify-content:center;align-items:center;height:100vh;background:linear-gradient(135deg,#dbeafe,#f3f4f6);}
+.login-container{background:#fff;padding:40px 30px;border-radius:15px;box-shadow:0 4px 20px rgba(0,0,0,0.15);width:350px;text-align:center;}
+h2{margin-bottom:25px;color:#0078d7;}
+input{width:100%;padding:12px 15px;margin:10px 0;border:1px solid #ccc;border-radius:8px;font-size:16px;}
+.password-container{position:relative;width:100%;}
+.password-container input{width:100%;padding-right:40px;}
+.toggle-password{position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:18px;color:#555;}
+.btn{width:100%;padding:12px;background:#0078d7;color:white;border:none;border-radius:8px;font-size:16px;cursor:pointer;margin-top:15px;transition:.3s;}
+.btn:hover{background:#005ea6;}
+.error{color:#e11d48;margin-top:10px;font-size:14px;}
+.forgot{display:block;margin-top:10px;color:#0078d7;cursor:pointer;text-decoration:underline;font-size:14px;}
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);justify-content:center;align-items:center;z-index:1000;}
+.modal-content{background:#fff;padding:25px;border-radius:12px;width:90%;max-width:400px;box-shadow:0 4px 15px rgba(0,0,0,0.3);}
+.modal-content h3{margin-bottom:15px;color:#0078d7;text-align:center;}
+.modal-content input{margin:5px 0;}
+.modal-btns{display:flex;justify-content:center;gap:10px;margin-top:15px;}
+.modal-btns button{flex:1;padding:8px;border:none;border-radius:8px;cursor:pointer;font-weight:600;}
+.yes{background:#0078d7;color:white;}
+.no{background:#ef4444;color:white;}
+</style>
+</head>
+<body>
+<div class="login-container">
+  <h2>🏨 Hotel Management Login</h2>
+  <input type="text" id="username" placeholder="Username">
+  <div class="password-container">
+    <input type="password" id="password" placeholder="Password">
+    <span class="toggle-password" onclick="togglePassword()">👁️</span>
+  </div>
+  <button class="btn" onclick="login()">Login</button>
+  <span class="forgot" onclick="openRecovery()">Forgot Password?</span>
+  <div class="error" id="errorMsg"></div>
+</div>
+
+<!-- Recovery Modal -->
+<div class="modal" id="recoveryModal">
+  <div class="modal-content" id="recoveryStep1">
+    <h3>Choose Recovery Option</h3>
+    <div class="modal-btns">
+      <button class="yes" onclick="showPinRecovery()">Use PIN</button>
+      <button class="yes" onclick="showQuestionRecovery()">Answer Questions</button>
+    </div>
+    <button class="no" style="margin-top:10px;" onclick="closeRecovery()">Cancel</button>
+  </div>
+
+  <div class="modal-content" id="pinRecovery" style="display:none;">
+    <h3>Enter 4-Digit PIN</h3>
+    <input type="password" id="recoverPIN" maxlength="4" placeholder="••••">
+    <div class="modal-btns">
+      <button class="yes" onclick="verifyPIN()">Submit</button>
+      <button class="no" onclick="closeRecovery()">Cancel</button>
+    </div>
+  </div>
+
+  <div class="modal-content" id="questionRecovery" style="display:none;">
+    <h3>Answer 2 of 3 Questions</h3>
+    <label>1️⃣ Where did you go on your first flight?</label>
+    <input type="text" id="a1">
+    <label>2️⃣ What is your nickname?</label>
+    <input type="text" id="a2">
+    <label>3️⃣ What was the destination of your most memorable school trip?</label>
+    <input type="text" id="a3">
+    <div class="modal-btns">
+      <button class="yes" onclick="verifyQuestions()">Submit</button>
+      <button class="no" onclick="closeRecovery()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// === Show / Hide Password ===
+function togglePassword(){
+  const passField=document.getElementById("password");
+  const icon=document.querySelector(".toggle-password");
+  if(passField.type==="password"){passField.type="text";icon.textContent="🙈";}
+  else{passField.type="password";icon.textContent="👁️";}
+}
+
+// === Normal Login ===
+function login(){
+  const user=document.getElementById("username").value.trim();
+  const pass=document.getElementById("password").value.trim();
+  const errorMsg=document.getElementById("errorMsg");
+
+  const storedUser=localStorage.getItem("adminUser")||"admin";
+  const storedPass=localStorage.getItem("adminPass")||"12345";
+
+  if(user===storedUser && pass===storedPass){
+    sessionStorage.setItem("loggedIn",true);
+    window.location.href="dashboard.html";
+  }else errorMsg.textContent="❌ Invalid username or password!";
+}
+
+// === Forgot Password Modal ===
+function openRecovery(){
+  document.getElementById("recoveryModal").style.display="flex";
+  document.getElementById("recoveryStep1").style.display="block";
+  document.getElementById("pinRecovery").style.display="none";
+  document.getElementById("questionRecovery").style.display="none";
+}
+function closeRecovery(){document.getElementById("recoveryModal").style.display="none";}
+function showPinRecovery(){
+  document.getElementById("recoveryStep1").style.display="none";
+  document.getElementById("pinRecovery").style.display="block";
+}
+function showQuestionRecovery(){
+  document.getElementById("recoveryStep1").style.display="none";
+  document.getElementById("questionRecovery").style.display="block";
+}
+
+// === PIN Verification ===
+function verifyPIN(){
+  const pin=document.getElementById("recoverPIN").value.trim();
+  const storedPin=localStorage.getItem("securityPIN");
+  if(storedPin && pin===storedPin){
+    sessionStorage.setItem("loggedIn",true);
+    closeRecovery();
+    window.location.href="dashboard.html"; // Direct dashboard access
+  }else alert("❌ Incorrect PIN.");
+}
+
+// === Question Verification ===
+function verifyQuestions(){
+  const stored=JSON.parse(localStorage.getItem("securityAnswers")||"{}");
+  let correct=0;
+  if(stored.q1 && stored.q1===document.getElementById("a1").value.trim().toLowerCase())correct++;
+  if(stored.q2 && stored.q2===document.getElementById("a2").value.trim().toLowerCase())correct++;
+  if(stored.q3 && stored.q3===document.getElementById("a3").value.trim().toLowerCase())correct++;
+  if(correct>=2){
+    sessionStorage.setItem("loggedIn",true);
+    closeRecovery();
+    window.location.href="dashboard.html"; // Direct access after recovery
+  }else alert("❌ Please answer at least 2 questions correctly.");
+}
+
+// === Enter Key for Login ===
+document.addEventListener("keydown",e=>{if(e.key==="Enter")login();});
+</script>
+</body>
+</html>

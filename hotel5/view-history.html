@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>View History - Hotel Management</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Poppins,sans-serif}
+body{background:linear-gradient(135deg,#dbeafe,#f3f4f6);padding:20px;}
+.container{max-width:1200px;margin:auto;background:#fff;border-radius:15px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.1);}
+h1{text-align:center;color:#0078d7;margin-bottom:20px;}
+nav{display:flex;justify-content:center;flex-wrap:wrap;margin-bottom:20px;}
+.btn{background:#0078d7;color:#fff;padding:8px 15px;border:none;border-radius:8px;cursor:pointer;transition:.3s;margin:5px;}
+.btn:hover{background:#005ea6;}
+input{padding:8px;border:1px solid #ccc;border-radius:6px;margin:5px;}
+table{width:100%;border-collapse:collapse;margin-top:15px;}
+th,td{text-align:left;padding:10px;border-bottom:1px solid #ddd;vertical-align:middle;}
+th{background:#0078d7;color:#fff;}
+tr:hover{background:#f1f5f9;}
+img.preview{width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid #ccc;cursor:pointer;}
+#imageModal{display:none;position:fixed;z-index:999;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,0.8);justify-content:center;align-items:center;}
+#imageModal img{max-width:90%;max-height:90%;border-radius:10px;}
+#imageModal span{position:absolute;top:20px;right:30px;color:white;font-size:30px;cursor:pointer;}
+.filter-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:10px;}
+#downloadBtn{display:none;background:#10b981;}
+#downloadBtn:hover{background:#059669;}
+/* Confirmation Popup */
+#confirmBox{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);justify-content:center;align-items:center;z-index:1000;}
+.confirm-content{background:#fff;padding:25px;border-radius:10px;text-align:center;max-width:300px;width:90%;box-shadow:0 4px 10px rgba(0,0,0,0.3);}
+.confirm-content h3{margin-bottom:15px;color:#0078d7;}
+.confirm-buttons{display:flex;justify-content:center;gap:10px;margin-top:10px;}
+.confirm-buttons button{flex:1;padding:8px;border:none;border-radius:8px;cursor:pointer;font-weight:600;}
+.confirm-yes{background:#10b981;color:white;}
+.confirm-no{background:#ef4444;color:white;}
+.confirm-yes:hover{background:#059669;}
+.confirm-no:hover{background:#dc2626;}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📜 Guest History</h1>
+  <nav>
+    <button class="btn" onclick="goTo('dashboard.html')">Dashboard</button>
+    <button class="btn" onclick="goTo('customer.html')">Customer</button>
+    <button class="btn" onclick="logout()">Logout</button>
+  </nav>
+
+  <div class="filter-bar">
+    <label>From: <input type="date" id="fromDate"></label>
+    <label>To: <input type="date" id="toDate"></label>
+    <input type="text" id="search" placeholder="Search by name or room...">
+    <button class="btn" onclick="filterHistory()">Filter</button>
+    <button class="btn" onclick="resetFilter()">Reset</button>
+    <button class="btn" id="downloadBtn" onclick="openConfirm()">📄 Download PDF</button>
+  </div>
+
+  <table id="historyTable">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Room</th>
+        <th>Name</th>
+        <th>Phone</th>
+        <th>Address</th>
+        <th>Check-in</th>
+        <th>ID Type</th>
+        <th>ID Number</th>
+        <th>ID Proof</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td colspan="9" style="text-align:center;color:#999;">Please select a date range to view records.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Image Modal -->
+<div id="imageModal">
+  <span onclick="closeModal()">&times;</span>
+  <img id="modalImage" src="">
+</div>
+
+<!-- Confirmation Modal -->
+<div id="confirmBox">
+  <div class="confirm-content">
+    <h3>Include ID Proof Images?</h3>
+    <div class="confirm-buttons">
+      <button class="confirm-yes" onclick="generatePDF(true)">Yes</button>
+      <button class="confirm-no" onclick="generatePDF(false)">No</button>
+    </div>
+  </div>
+</div>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+if(!sessionStorage.getItem("loggedIn")) window.location.href="index.html";
+
+function logout(){
+  sessionStorage.removeItem("loggedIn");
+  window.location.href="index.html";
+}
+function goTo(page){ window.location.href=page; }
+
+const allCustomers = JSON.parse(localStorage.getItem("customers")) || [];
+const tbody = document.querySelector("#historyTable tbody");
+const downloadBtn = document.getElementById("downloadBtn");
+let filteredRecords = [];
+
+function renderTable(data){
+  tbody.innerHTML="";
+  if(data.length===0){
+    tbody.innerHTML="<tr><td colspan='9' style='text-align:center;color:#999;'>No records found in this date range.</td></tr>";
+    downloadBtn.style.display="none";
+    return;
+  }
+  data.forEach(c=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td>${c.recordDate}</td>
+      <td>${c.roomId}</td>
+      <td>${c.name}</td>
+      <td>${c.phone}</td>
+      <td>${c.address||"—"}</td>
+      <td>${c.checkIn||"—"}</td>
+      <td>${c.idType||"—"}</td>
+      <td>${c.idNumber||"—"}</td>
+      <td>${c.idProof?`<img src="${c.idProof}" class="preview" onclick="openModal('${c.idProof}')">`:"—"}</td>`;
+    tbody.appendChild(tr);
+  });
+  downloadBtn.style.display="inline-block";
+}
+
+function filterHistory(){
+  const from=document.getElementById("fromDate").value;
+  const to=document.getElementById("toDate").value;
+  const search=document.getElementById("search").value.toLowerCase();
+
+  if(!from || !to){
+    tbody.innerHTML="<tr><td colspan='9' style='text-align:center;color:#e11d48;'>⚠️ Please select both 'From' and 'To' dates to view records.</td></tr>";
+    downloadBtn.style.display="none";
+    return;
+  }
+
+  filteredRecords = allCustomers.filter(c=>{
+    const dateOK = c.recordDate >= from && c.recordDate <= to;
+    const match = c.name.toLowerCase().includes(search) || c.roomId.toLowerCase().includes(search);
+    return dateOK && match;
+  });
+  renderTable(filteredRecords);
+}
+
+function resetFilter(){
+  document.getElementById("fromDate").value="";
+  document.getElementById("toDate").value="";
+  document.getElementById("search").value="";
+  downloadBtn.style.display="none";
+  tbody.innerHTML="<tr><td colspan='9' style='text-align:center;color:#999;'>Please select a date range to view records.</td></tr>";
+}
+
+function openModal(src){
+  const modal=document.getElementById("imageModal");
+  document.getElementById("modalImage").src=src;
+  modal.style.display="flex";
+}
+function closeModal(){ document.getElementById("imageModal").style.display="none"; }
+
+function openConfirm(){
+  if(filteredRecords.length===0){ alert("No records to download!"); return; }
+  document.getElementById("confirmBox").style.display="flex";
+}
+
+async function generatePDF(includeImages){
+  document.getElementById("confirmBox").style.display="none";
+  if(filteredRecords.length===0){ alert("No records found."); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:"landscape"});
+  const from = document.getElementById("fromDate").value;
+  const to = document.getElementById("toDate").value;
+
+  doc.setFontSize(16);
+  doc.text("Hotel Guest History", 14, 15);
+  doc.setFontSize(11);
+  doc.text(`Date Range: ${from} to ${to}`, 14, 23);
+
+  const columns = ["Date","Room","Name","Phone","Address","Check-in","ID Type","ID Number"];
+  const rows = filteredRecords.map(c => [
+    c.recordDate,
+    c.roomId,
+    c.name,
+    c.phone,
+    c.address || "—",
+    c.checkIn || "—",
+    c.idType || "—",
+    c.idNumber || "—"
+  ]);
+
+  doc.autoTable({
+    head: [columns],
+    body: rows,
+    startY: 30,
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [0,120,215] },
+  });
+
+  if(includeImages){
+    let y = doc.lastAutoTable.finalY + 10;
+    doc.setFontSize(12);
+    doc.text("ID Proof Images:", 14, y);
+    y += 6;
+
+    for(const c of filteredRecords){
+      if(c.idProof){
+        try{
+          doc.setFontSize(10);
+          doc.text(`${c.name} (${c.idType || "Unknown"})`, 14, y);
+          doc.addImage(c.idProof, "JPEG", 80, y-8, 40, 30);
+          y += 35;
+          if(y > 180){ doc.addPage(); y = 20; }
+        }catch(e){ console.warn("Image load failed:", e); }
+      }
+    }
+  }
+
+  doc.save(`Guest_History_${from}_to_${to}.pdf`);
+}
+
+// initial
+tbody.innerHTML="<tr><td colspan='9' style='text-align:center;color:#999;'>Please select a date range to view records.</td></tr>";
+</script>
+</body>
+</html>

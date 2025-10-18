@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verify Admin Access</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Poppins,sans-serif;}
+body{display:flex;justify-content:center;align-items:center;height:100vh;background:linear-gradient(135deg,#dbeafe,#f3f4f6);}
+.container{background:#fff;padding:30px;border-radius:15px;box-shadow:0 4px 20px rgba(0,0,0,0.15);width:350px;text-align:center;}
+h2{color:#0078d7;margin-bottom:15px;}
+input{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px;}
+.btn{width:100%;padding:10px;background:#0078d7;color:#fff;border:none;border-radius:8px;margin-top:10px;cursor:pointer;transition:.3s;}
+.btn:hover{background:#005ea6;}
+.alt{background:#10b981;}
+.alt:hover{background:#059669;}
+.error{color:#e11d48;margin-top:10px;font-size:14px;}
+</style>
+</head>
+<body>
+<div class="container" id="step1">
+  <h2>🔒 Verify Admin Access</h2>
+  <p>Select verification method</p>
+  <button class="btn" onclick="showPin()">Use PIN</button>
+  <button class="btn alt" onclick="showQuestions()">Answer Questions</button>
+</div>
+
+<div class="container" id="pinVerify" style="display:none;">
+  <h2>Enter 4-Digit PIN</h2>
+  <input type="password" id="pinInput" maxlength="4" placeholder="••••">
+  <button class="btn" onclick="verifyPIN()">Verify</button>
+  <button class="alt" onclick="goBack()">Back</button>
+  <div class="error" id="pinError"></div>
+</div>
+
+<div class="container" id="questionVerify" style="display:none;">
+  <h2>Answer 2 of 3 Questions</h2>
+  <input type="text" id="a1" placeholder="Where did you go on your first flight?">
+  <input type="text" id="a2" placeholder="What is your nickname?">
+  <input type="text" id="a3" placeholder="What was the destination of your most memorable school trip?">
+  <button class="btn" onclick="verifyQuestions()">Verify</button>
+  <button class="alt" onclick="goBack()">Back</button>
+  <div class="error" id="qError"></div>
+</div>
+
+<script>
+if(!sessionStorage.getItem("loggedIn")) window.location.href="index.html";
+
+function showPin(){
+  document.getElementById("step1").style.display="none";
+  document.getElementById("pinVerify").style.display="block";
+}
+function showQuestions(){
+  document.getElementById("step1").style.display="none";
+  document.getElementById("questionVerify").style.display="block";
+}
+function goBack(){
+  document.getElementById("step1").style.display="block";
+  document.getElementById("pinVerify").style.display="none";
+  document.getElementById("questionVerify").style.display="none";
+}
+
+// === PIN Verification ===
+function verifyPIN(){
+  const pin=document.getElementById("pinInput").value.trim();
+  const storedPin=localStorage.getItem("securityPIN");
+  if(storedPin && pin===storedPin){
+    sessionStorage.setItem("verifiedSettings","true");
+    window.location.href="settings.html";
+  }else{
+    document.getElementById("pinError").textContent="❌ Incorrect PIN.";
+  }
+}
+
+// === Question Verification ===
+function verifyQuestions(){
+  const stored=JSON.parse(localStorage.getItem("securityAnswers")||"{}");
+  let correct=0;
+  if(stored.q1 && stored.q1===document.getElementById("a1").value.trim().toLowerCase())correct++;
+  if(stored.q2 && stored.q2===document.getElementById("a2").value.trim().toLowerCase())correct++;
+  if(stored.q3 && stored.q3===document.getElementById("a3").value.trim().toLowerCase())correct++;
+  if(correct>=2){
+    sessionStorage.setItem("verifiedSettings","true");
+    window.location.href="settings.html";
+  }else{
+    document.getElementById("qError").textContent="❌ Please answer at least 2 correctly.";
+  }
+}
+</script>
+</body>
+</html>

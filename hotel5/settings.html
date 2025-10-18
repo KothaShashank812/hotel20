@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings - Hotel Management</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Poppins,sans-serif;}
+body{background:linear-gradient(135deg,#dbeafe,#f3f4f6);padding:20px;transition:0.3s;}
+.container{max-width:850px;margin:auto;background:#fff;border-radius:15px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.1);}
+h1{text-align:center;color:#0078d7;margin-bottom:20px;}
+nav{display:flex;justify-content:center;flex-wrap:wrap;margin-bottom:20px;}
+.btn{background:#0078d7;color:#fff;padding:8px 15px;border:none;border-radius:8px;cursor:pointer;transition:.3s;margin:5px;}
+.btn:hover{background:#005ea6;}
+input,select,textarea{padding:8px;border:1px solid #ccc;border-radius:6px;width:100%;margin:5px 0;}
+label{font-weight:600;margin-top:10px;display:block;}
+.section{background:#f9fafb;padding:15px;border-radius:10px;margin-bottom:20px;}
+h2{color:#0078d7;margin-bottom:10px;font-size:1.2rem;}
+.dark-mode{background:#1e293b;color:#f1f5f9;}
+.dark-mode .container{background:#334155;color:#f8fafc;}
+.dark-mode input{background:#475569;color:#f8fafc;border-color:#64748b;}
+.dark-mode .btn{background:#0ea5e9;}
+.dark-mode .btn:hover{background:#0284c7;}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⚙️ Manage Admin Settings</h1>
+
+  <nav>
+    <button class="btn" onclick="goTo('dashboard.html')">Dashboard</button>
+    <button class="btn" onclick="goTo('customer.html')">Customer</button>
+    <button class="btn" onclick="logout()">Logout</button>
+  </nav>
+
+  <!-- Admin Login -->
+  <div class="section">
+    <h2>👤 Admin Account</h2>
+    <label>Username</label>
+    <input type="text" id="adminUser" placeholder="Enter new username">
+    <label>Password</label>
+    <input type="password" id="adminPass" placeholder="Enter new password">
+    <button class="btn" onclick="updateAdmin()">Update Admin Credentials</button>
+  </div>
+
+  <!-- Security PIN -->
+  <div class="section">
+    <h2>🔑 Security PIN (4-Digit)</h2>
+    <input type="password" id="pinInput" maxlength="4" placeholder="Enter 4-digit PIN">
+    <button class="btn" onclick="updatePIN()">Save PIN</button>
+  </div>
+
+  <!-- Security Questions -->
+  <div class="section">
+    <h2>🧩 Security Questions</h2>
+    <label>1️⃣ Where did you go on your first flight?</label>
+    <input type="text" id="q1" placeholder="Answer 1">
+    <label>2️⃣ What is your nickname?</label>
+    <input type="text" id="q2" placeholder="Answer 2">
+    <label>3️⃣ What was the destination of your most memorable school trip?</label>
+    <input type="text" id="q3" placeholder="Answer 3">
+    <button class="btn" onclick="saveSecurityQuestions()">Save Answers</button>
+  </div>
+
+  <!-- Theme Settings -->
+  <div class="section">
+    <h2>🎨 Theme Settings</h2>
+    <button class="btn" onclick="toggleTheme()">Toggle Dark / Light Mode</button>
+  </div>
+
+  <!-- Data Management -->
+  <div class="section">
+    <h2>💾 Data Management</h2>
+    <button class="btn" onclick="backupData()">Backup All Data</button>
+    <button class="btn" style="background:#e11d48" onclick="clearData()">Clear All Data</button>
+  </div>
+</div>
+
+<script>
+// ===== SECURITY GATE =====
+// Only allow access if verified via verify-settings.html
+if (!sessionStorage.getItem("verifiedSettings")) {
+  window.location.href = "verify-settings.html";
+}
+
+// Auto-lock when the page is closed or refreshed
+window.addEventListener("beforeunload", () => {
+  sessionStorage.removeItem("verifiedSettings");
+});
+
+// Redirect if not logged in
+if(!sessionStorage.getItem("loggedIn")) window.location.href="index.html";
+
+function goTo(page){ window.location.href=page; }
+function logout(){
+  sessionStorage.removeItem("loggedIn");
+  sessionStorage.removeItem("verifiedSettings"); // clear access key on logout
+  window.location.href="index.html";
+}
+
+// === ADMIN CREDENTIALS ===
+function updateAdmin(){
+  const user=document.getElementById("adminUser").value.trim();
+  const pass=document.getElementById("adminPass").value.trim();
+  if(!user||!pass){alert("Please fill in both fields.");return;}
+  localStorage.setItem("adminUser",user);
+  localStorage.setItem("adminPass",pass);
+  alert("✅ Admin credentials updated successfully.");
+}
+
+// === SECURITY PIN ===
+function updatePIN(){
+  const pin=document.getElementById("pinInput").value.trim();
+  if(!/^[0-9]{4}$/.test(pin)){alert("Please enter a valid 4-digit PIN.");return;}
+  localStorage.setItem("securityPIN",pin);
+  alert("🔒 Security PIN saved.");
+}
+
+// === SECURITY QUESTIONS ===
+function saveSecurityQuestions(){
+  const answers={
+    q1:document.getElementById("q1").value.trim().toLowerCase(),
+    q2:document.getElementById("q2").value.trim().toLowerCase(),
+    q3:document.getElementById("q3").value.trim().toLowerCase(),
+  };
+  localStorage.setItem("securityAnswers",JSON.stringify(answers));
+  alert("✅ Security questions saved.");
+}
+
+// === THEME ===
+function toggleTheme(){
+  document.body.classList.toggle("dark-mode");
+  localStorage.setItem("theme",document.body.classList.contains("dark-mode")?"dark":"light");
+}
+if(localStorage.getItem("theme")==="dark")document.body.classList.add("dark-mode");
+
+// === DATA MANAGEMENT ===
+function backupData(){
+  const data={
+    rooms:localStorage.getItem("rooms"),
+    guests:localStorage.getItem("guests"),
+    customers:localStorage.getItem("customers"),
+    adminUser:localStorage.getItem("adminUser"),
+    securityPIN:localStorage.getItem("securityPIN"),
+    securityAnswers:localStorage.getItem("securityAnswers")
+  };
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="hotel_data_backup.json";
+  a.click();
+}
+
+function clearData(){
+  if(confirm("⚠️ Delete ALL hotel data (customers, rooms, guests)?")){
+    localStorage.removeItem("rooms");
+    localStorage.removeItem("guests");
+    localStorage.removeItem("customers");
+    alert("🗑️ All hotel data cleared.");
+  }
+}
+</script>
+</body>
+</html>
